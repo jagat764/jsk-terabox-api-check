@@ -3,16 +3,19 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: {
-    default: "TerraPlay — your videos, uninterrupted",
-    template: "%s · TerraPlay",
+    default: "TerraPlay by Noob_JSK — your videos, uninterrupted",
+    template: "%s · TerraPlay by Noob_JSK",
   },
-  description: "A clean, ad-free player for TeraBox share links. No account or analytics, and your library stays on this device.",
-  applicationName: "TerraPlay",
+  description: "A clean, ad-free player for TeraBox share links by Noob_JSK. No account or analytics, and your library stays on this device.",
+  applicationName: "TerraPlay by Noob_JSK",
+  authors: [{ name: "Noob_JSK", url: "https://t.me/noob_jsk" }],
+  creator: "Noob_JSK",
+  publisher: "Noob_JSK",
   manifest: "/manifest.webmanifest",
   icons: { icon: "/icon.svg" },
   appleWebApp: {
     capable: true,
-    title: "TerraPlay",
+    title: "TerraPlay by Noob_JSK",
     statusBarStyle: "black-translucent",
   },
 };

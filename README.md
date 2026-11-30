@@ -1,6 +1,6 @@
-# TerraPlay
+# TerraPlay by Noob_JSK
 
-TerraPlay is an independent, ad-free web player for TeraBox share links. It is built for personal, authorized viewing: paste a share link, pick a video, and stream it in a responsive player.
+[TerraPlay by Noob_JSK](https://t.me/noob_jsk) is an independent, ad-free web player for TeraBox share links. It is built for personal, authorized viewing: paste a share link, pick a video, and stream it in a responsive player.
 
 ## Features
 
@@ -10,7 +10,8 @@ TerraPlay is an independent, ad-free web player for TeraBox share links. It is b
 - Optional resume positions, favorites, and recent links are stored only in this browser's local storage.
 - No ad network, analytics, account system, or database.
 - Same-origin server routes resolve links and rewrite HLS playlists, avoiding browser CORS issues while keeping provider tokens out of source control.
-- Responsive dark interface with keyboard-friendly controls.
+- Responsive dark interface with animated activity transitions across the player, saved, and recent-link layouts; motion respects reduced-motion preferences.
+- Animated creator credit linking to [Noob_JSK on Telegram](https://t.me/noob_jsk).
 
 ## Run locally
 
