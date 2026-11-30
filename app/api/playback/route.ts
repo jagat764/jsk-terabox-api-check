@@ -147,9 +147,13 @@ async function handlePlayback(request: Request): Promise<Response> {
   try {
     const upstream = await fetchWithSafeRedirects(target.url, requestHeaders, request.method);
     const contentType = upstream.headers.get("content-type") || "application/octet-stream";
+    const isCacheableSegment = upstream.ok && (
+      target.kind === "media" || target.url.searchParams.get("action") === "segment"
+    );
     const responseHeaders = new Headers({
       "Content-Type": contentType,
-      "Cache-Control": "private, no-store",
+      // A short browser-private cache avoids repeat segment fetches without sharing signed media at the edge.
+      "Cache-Control": isCacheableSegment ? "private, max-age=120" : "private, no-store",
       "X-Content-Type-Options": "nosniff",
     });
 

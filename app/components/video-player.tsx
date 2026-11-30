@@ -91,6 +91,7 @@ export function VideoPlayer({
   const progressFlushRef = useRef(0);
   const [isPlaying, setIsPlaying] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
+  const [isBuffering, setIsBuffering] = useState(false);
   const [playerError, setPlayerError] = useState("");
   const [retryKey, setRetryKey] = useState(0);
   const [subtitlesAvailable, setSubtitlesAvailable] = useState(false);
@@ -159,6 +160,7 @@ export function VideoPlayer({
 
     setPlayerError("");
     setIsLoading(true);
+    setIsBuffering(false);
     setSubtitlesAvailable(false);
 
     const setUpDirectSource = (url: string) => {
@@ -173,6 +175,7 @@ export function VideoPlayer({
       }
       setPlayerError("");
       setIsLoading(false);
+      setIsBuffering(false);
       if (wasPlaying) {
         void video.play().then(onAutoplayHandled).catch(() => {
           // The browser may require a direct tap; the play affordance remains visible.
@@ -182,6 +185,7 @@ export function VideoPlayer({
 
     const onVideoError = () => {
       if (disposed) return;
+      setIsBuffering(false);
       if (!fallbackUsed && file.streamUrl && file.streamUrl !== sourceUrl) {
         fallbackUsed = true;
         hls?.destroy();
@@ -211,8 +215,19 @@ export function VideoPlayer({
           hls = new HlsConstructor({
             enableWorker: true,
             lowLatencyMode: false,
-            backBufferLength: 90,
-            maxBufferLength: 35,
+            startLevel: -1,
+            capLevelToPlayerSize: true,
+            startFragPrefetch: true,
+            // Keep a healthy forward buffer while limiting retained video memory on phones.
+            maxBufferLength: 45,
+            maxMaxBufferLength: 90,
+            maxBufferSize: 50_000_000,
+            backBufferLength: 30,
+            maxBufferHole: 0.5,
+            // Favor a sustainable rendition instead of repeatedly switching up and stalling.
+            abrEwmaDefaultEstimate: 500_000,
+            abrBandWidthFactor: 0.85,
+            abrBandWidthUpFactor: 0.65,
           });
           hlsRef.current = hls;
           hls.on(HlsConstructor.Events.MEDIA_ATTACHED, () => {
@@ -330,7 +345,7 @@ export function VideoPlayer({
           className="video-element"
           controls
           playsInline
-          preload="metadata"
+          preload="auto"
           poster={file.thumbnail || undefined}
           onPlay={() => {
             setIsPlaying(true);
@@ -341,17 +356,29 @@ export function VideoPlayer({
           onPause={() => {
             setIsPlaying(false);
             wasPlayingRef.current = false;
+            setIsBuffering(false);
           }}
           onLoadedMetadata={() => setIsLoading(false)}
-          onCanPlay={() => setIsLoading(false)}
+          onCanPlay={() => {
+            setIsLoading(false);
+            setIsBuffering(false);
+          }}
+          onWaiting={() => {
+            const video = videoRef.current;
+            if (video && !video.paused && !video.ended) setIsBuffering(true);
+          }}
+          onPlaying={() => {
+            setIsLoading(false);
+            setIsBuffering(false);
+          }}
           onTimeUpdate={handleTimeUpdate}
           onEnded={onEnded}
         />
 
-        {isLoading && !playerError && (
-          <div className="video-loading" aria-live="polite">
+        {(isLoading || isBuffering) && !playerError && (
+          <div className={`video-loading ${isBuffering ? "video-buffering" : ""}`} aria-live="polite">
             <span className="loading-ring" />
-            <span>Connecting to your stream…</span>
+            <span>{isBuffering ? "Buffering — catching up…" : "Preparing your stream…"}</span>
           </div>
         )}
 
