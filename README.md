@@ -4,7 +4,8 @@ TerraPlay is an independent, ad-free web player for TeraBox share links. It is b
 
 ## Features
 
-- HLS playback with adaptive/available quality choices, playback speed, picture-in-picture, fullscreen, and next/previous controls.
+- Buffer-aware HLS playback with conservative adaptive bitrate selection, viewport-sized renditions, forward prefetching, and short browser-private segment caching; includes playback speed, picture-in-picture, fullscreen, and next/previous controls.
+- A live buffering indicator shows when the player is waiting for data, instead of appearing frozen.
 - Search and sort the resolved video list; save favorites and reopen recent share links.
 - Optional resume positions, favorites, and recent links are stored only in this browser's local storage.
 - No ad network, analytics, account system, or database.
