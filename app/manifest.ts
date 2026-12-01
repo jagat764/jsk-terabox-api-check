@@ -2,9 +2,9 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "TerraPlay — ad-free video player",
+    name: "TerraPlay by Noob_JSK — ad-free video player",
     short_name: "TerraPlay",
-    description: "A quiet, local-first player for your video share links.",
+    description: "A quiet, local-first video player by Noob_JSK.",
     start_url: "/",
     display: "standalone",
     background_color: "#090d12",

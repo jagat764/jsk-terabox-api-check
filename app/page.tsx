@@ -111,12 +111,32 @@ function EmptyState({
   );
 }
 
+function CreatorCredit({ placement }: { placement: "brand" | "footer" }) {
+  return (
+    <a
+      className={`creator-credit creator-credit-${placement}`}
+      href="https://t.me/noob_jsk"
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label="Noob_JSK on Telegram, opens in a new tab"
+      title="Connect with Noob_JSK on Telegram"
+    >
+      <span className="creator-credit-label">{placement === "footer" ? "Created by" : "by"}</span>
+      <span className="creator-credit-name">Noob_JSK</span>
+      <span className="creator-credit-spark" aria-hidden="true">✦</span>
+    </a>
+  );
+}
+
 function Brand() {
   return (
-    <Link className="brand-lockup" href="/" aria-label="TerraPlay home">
-      <span className="brand-mark"><Play size={19} fill="currentColor" strokeWidth={1.8} /></span>
-      <span className="brand-name">terra<span>play</span></span>
-    </Link>
+    <div className="brand-lockup">
+      <Link className="brand-home-link" href="/" aria-label="TerraPlay home">
+        <span className="brand-mark"><Play size={19} fill="currentColor" strokeWidth={1.8} /></span>
+        <span className="brand-name">terra<span>play</span></span>
+      </Link>
+      <CreatorCredit placement="brand" />
+    </div>
   );
 }
 
@@ -453,7 +473,7 @@ export default function HomePage() {
           </div>
         </header>
 
-        <div className="content-wrap">
+        <div className="content-wrap activity-view" data-view={view} key={view}>
           {view === "player" && (
             <>
               {!library && !showNewLink && (
@@ -715,8 +735,8 @@ export default function HomePage() {
         </div>
 
         <footer className="main-footer">
-          <span>Independent player <i /> Not affiliated with TeraBox</span>
-          <span>Stream only what you have permission to watch</span>
+          <span className="footer-source">Independent player <i aria-hidden="true" /> Not affiliated with TeraBox</span>
+          <span className="footer-meta"><span>Stream only what you have permission to watch</span><i aria-hidden="true" /><CreatorCredit placement="footer" /></span>
           <button type="button" onClick={() => setShowHelp(true)}>Privacy &amp; help</button>
         </footer>
       </main>
