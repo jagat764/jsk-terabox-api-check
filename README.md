@@ -4,8 +4,8 @@
 
 ## Features
 
-- Buffer-aware HLS playback with conservative adaptive bitrate selection, viewport-sized renditions, forward prefetching, and short browser-private segment caching; includes playback speed, picture-in-picture, fullscreen, and next/previous controls.
-- A live buffering indicator shows when the player is waiting for data, instead of appearing frozen.
+- Buffer-aware HLS playback with conservative adaptive bitrate selection, viewport-sized renditions, bounded buffers, and short browser-private segment caching; includes playback speed, picture-in-picture, fullscreen, and next/previous controls.
+- The player avoids speculative fragment prefetching and automatically tries the compatible direct stream when HLS stalls, while showing a retry option if the source stops responding.
 - Search and sort the resolved video list; save favorites and reopen recent share links.
 - Optional resume positions, favorites, and recent links are stored only in this browser's local storage.
 - No ad network, analytics, account system, or database.
