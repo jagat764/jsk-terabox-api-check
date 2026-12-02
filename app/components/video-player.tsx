@@ -152,9 +152,13 @@ export function VideoPlayer({
     let disposed = false;
     let hls: Hls | null = null;
     let fallbackUsed = false;
+    let resumeAfterFallback = false;
     let recoveries = 0;
+    let readinessTimer: number | null = null;
+    let stallTimer: number | null = null;
     const isSameFile = previousFileIdRef.current === file.id;
     const previousTime = isSameFile ? video.currentTime : latestStartAtRef.current;
+    let resumeTime = previousTime;
     const wasPlaying = isSameFile ? wasPlayingRef.current : autoplayRef.current;
     previousFileIdRef.current = file.id;
 
@@ -168,15 +172,63 @@ export function VideoPlayer({
       video.load();
     };
 
+    const clearReadinessTimer = () => {
+      if (readinessTimer !== null) window.clearTimeout(readinessTimer);
+      readinessTimer = null;
+    };
+
+    const clearStallTimer = () => {
+      if (stallTimer !== null) window.clearTimeout(stallTimer);
+      stallTimer = null;
+    };
+
+    const clearPlaybackTimers = () => {
+      clearReadinessTimer();
+      clearStallTimer();
+    };
+
+    function scheduleReadinessTimeout() {
+      clearReadinessTimer();
+      readinessTimer = window.setTimeout(() => {
+        readinessTimer = null;
+        const activeVideo = videoRef.current;
+        if (disposed || !activeVideo || activeVideo.readyState >= HTMLMediaElement.HAVE_METADATA) return;
+        if (switchToDirectSource("Adaptive playback did not start. Trying the compatible stream…")) return;
+        setIsLoading(false);
+        setIsBuffering(false);
+        setPlayerError("The stream did not start responding. Check the share link or your connection, then retry.");
+      }, 22_000);
+    }
+
+    function switchToDirectSource(message: string): boolean {
+      const activeVideo = videoRef.current;
+      if (fallbackUsed || !file.streamUrl || file.streamUrl === sourceUrl || !activeVideo) return false;
+      resumeAfterFallback = resumeAfterFallback || wasPlaying || (!activeVideo.paused && !activeVideo.ended);
+      if (Number.isFinite(activeVideo.currentTime) && activeVideo.currentTime > resumeTime) resumeTime = activeVideo.currentTime;
+      fallbackUsed = true;
+      clearPlaybackTimers();
+      hls?.destroy();
+      hls = null;
+      hlsRef.current = null;
+      setPlayerError(message);
+      setIsLoading(true);
+      setIsBuffering(false);
+      setUpDirectSource(file.streamUrl);
+      scheduleReadinessTimeout();
+      return true;
+    }
+
     const restorePlayback = () => {
       if (disposed) return;
-      if (Number.isFinite(video.duration) && video.duration > 0 && previousTime > 5 && previousTime < video.duration - 4) {
-        video.currentTime = previousTime;
+      clearReadinessTimer();
+      if (Number.isFinite(video.duration) && video.duration > 0 && resumeTime > 5 && resumeTime < video.duration - 4) {
+        video.currentTime = resumeTime;
       }
       setPlayerError("");
       setIsLoading(false);
       setIsBuffering(false);
-      if (wasPlaying) {
+      if (wasPlaying || resumeAfterFallback || wasPlayingRef.current) {
+        wasPlayingRef.current = true;
         void video.play().then(onAutoplayHandled).catch(() => {
           // The browser may require a direct tap; the play affordance remains visible.
         });
@@ -185,24 +237,49 @@ export function VideoPlayer({
 
     const onVideoError = () => {
       if (disposed) return;
+      clearPlaybackTimers();
       setIsBuffering(false);
-      if (!fallbackUsed && file.streamUrl && file.streamUrl !== sourceUrl) {
-        fallbackUsed = true;
-        hls?.destroy();
-        hls = null;
-        hlsRef.current = null;
-        setPlayerError("Switching to the compatible stream…");
-        setUpDirectSource(file.streamUrl);
-        return;
-      }
+      if (switchToDirectSource("Adaptive playback failed. Switching to the compatible stream…")) return;
       setIsLoading(false);
       setPlayerError("This stream could not be opened. The share link may have expired—resolve it again to refresh it.");
     };
 
-    const onCanPlay = () => setIsLoading(false);
+    const onCanPlay = () => {
+      clearPlaybackTimers();
+      setIsLoading(false);
+      setIsBuffering(false);
+    };
+
+    const onStalled = () => {
+      if (video.paused || video.ended || stallTimer !== null) return;
+      stallTimer = window.setTimeout(() => {
+        stallTimer = null;
+        const activeVideo = videoRef.current;
+        if (disposed || !activeVideo || activeVideo.paused || activeVideo.ended || activeVideo.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA) return;
+        if (switchToDirectSource("The stream stalled. Trying the compatible playback source…")) return;
+        setIsLoading(false);
+        setIsBuffering(false);
+        setPlayerError("The video source stopped sending data. Check your connection or retry the stream.");
+      }, 18_000);
+    };
+
+    const onPlaying = () => {
+      clearPlaybackTimers();
+      setPlayerError("");
+      setIsLoading(false);
+      setIsBuffering(false);
+    };
+
+    const onPause = () => clearStallTimer();
+
     video.addEventListener("loadedmetadata", restorePlayback);
     video.addEventListener("canplay", onCanPlay);
+    video.addEventListener("waiting", onStalled);
+    video.addEventListener("stalled", onStalled);
+    video.addEventListener("playing", onPlaying);
+    video.addEventListener("pause", onPause);
     video.addEventListener("error", onVideoError);
+    scheduleReadinessTimeout();
 
     const setup = async () => {
       try {
@@ -217,12 +294,13 @@ export function VideoPlayer({
             lowLatencyMode: false,
             startLevel: -1,
             capLevelToPlayerSize: true,
-            startFragPrefetch: true,
-            // Keep a healthy forward buffer while limiting retained video memory on phones.
-            maxBufferLength: 45,
-            maxMaxBufferLength: 90,
-            maxBufferSize: 50_000_000,
-            backBufferLength: 30,
+            // Avoid speculative downloads before playback and keep initial startup light.
+            startFragPrefetch: false,
+            // Bound forward/back buffers to prevent unnecessary downloading and memory pressure.
+            maxBufferLength: 24,
+            maxMaxBufferLength: 45,
+            maxBufferSize: 30_000_000,
+            backBufferLength: 15,
             maxBufferHole: 0.5,
             // Favor a sustainable rendition instead of repeatedly switching up and stalling.
             abrEwmaDefaultEstimate: 500_000,
@@ -275,8 +353,13 @@ export function VideoPlayer({
 
     return () => {
       disposed = true;
+      clearPlaybackTimers();
       video.removeEventListener("loadedmetadata", restorePlayback);
       video.removeEventListener("canplay", onCanPlay);
+      video.removeEventListener("waiting", onStalled);
+      video.removeEventListener("stalled", onStalled);
+      video.removeEventListener("playing", onPlaying);
+      video.removeEventListener("pause", onPause);
       video.removeEventListener("error", onVideoError);
       hls?.destroy();
       if (hlsRef.current === hls) hlsRef.current = null;
@@ -345,7 +428,7 @@ export function VideoPlayer({
           className="video-element"
           controls
           playsInline
-          preload="auto"
+          preload="metadata"
           poster={file.thumbnail || undefined}
           onPlay={() => {
             setIsPlaying(true);
